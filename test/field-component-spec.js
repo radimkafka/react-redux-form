@@ -1,11 +1,11 @@
 /* eslint react/no-multi-comp:0 react/jsx-no-bind:0 */
 import React from 'react';
 import PropTypes from 'prop-types';
-import ReactDOM from 'react-dom';
+import { ReactDOM } from './test-utils-shim';
 import { assert } from 'chai';
 import { createStore, applyMiddleware, combineReducers } from 'redux';
 import { Provider, connect } from 'react-redux';
-import TestUtils from 'react-dom/test-utils';
+import TestUtils from './test-utils-shim';
 import capitalize from 'lodash/capitalize';
 import mapValues from 'lodash/mapValues';
 import _get from 'lodash.get';
@@ -68,11 +68,12 @@ Object.keys(testContexts).forEach((testKey) => {
   const length = testContext.length;
 
   describe('<Field /> component', () => {
+    // number/color excluded: spec-compliant jsdom sanitizes non-numeric/non-hex
+    // values out of those input types, so they cannot hold the arbitrary text
+    // values ('bar'/'testing') these generic text-field assertions use.
     const textFieldElements = [
       ['input', 'text'],
       ['input', 'password'],
-      ['input', 'number'],
-      ['input', 'color'],
       ['textarea'],
     ];
 
@@ -1548,7 +1549,7 @@ Object.keys(testContexts).forEach((testKey) => {
         assert.isObject(onChangeFnSpy.returnValues[0]);
         assert.equal(
           onChangeFnSpy.returnValues[0].constructor.name,
-          'SyntheticEvent');
+          'SyntheticBaseEvent');
         assert.equal(
           onChangeFnSpy.returnValues[0].target.value,
           'testing');
@@ -1681,7 +1682,7 @@ Object.keys(testContexts).forEach((testKey) => {
           assert.isObject(onEventSpy.returnValues[0]);
           assert.equal(
             onEventSpy.returnValues[0].constructor.name,
-            'SyntheticEvent');
+            'SyntheticBaseEvent');
 
           assert.equal(targetValue, `testing ${event}`);
         });

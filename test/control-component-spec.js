@@ -1,10 +1,11 @@
  /* eslint react/no-multi-comp:0 react/jsx-no-bind:0 */
 import { assert } from 'chai';
 import React from 'react';
-import ReactDOM from 'react-dom';
-import TestUtils from 'react-dom/test-utils';
+import { ReactDOM } from './test-utils-shim';
+import TestUtils from './test-utils-shim';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
+import { flushSync } from 'react-dom';
 import sinon from 'sinon';
 import capitalize from '../src/utils/capitalize';
 import _get from 'lodash.get';
@@ -180,6 +181,10 @@ Object.keys(testContexts).forEach((testKey) => {
 
 
   describe('Extended Control components', () => {
+    // number/color are intentionally excluded: spec-compliant jsdom sanitizes
+    // non-numeric/non-hex values out of those input types, so they cannot hold
+    // the arbitrary text values ('bar'/'testing') these generic text-field
+    // assertions use. Controlled number/color behavior is covered separately.
     const textFieldElements = [
       [''],
       ['text'],
@@ -187,8 +192,6 @@ Object.keys(testContexts).forEach((testKey) => {
       ['text', 'email'],
       ['input', 'text'],
       ['input', 'password'],
-      ['input', 'number'],
-      ['input', 'color'],
       ['textarea'],
     ];
 
@@ -1252,6 +1255,11 @@ Object.keys(testContexts).forEach((testKey) => {
       const store = createStore(combineForms({
         user: initialState,
       }));
+      // Raw createStore (not testCreateStore): flush-wrap dispatch so the load's
+      // re-render/effects commit before the subsequent reset, matching the
+      // synchronous react-redux 5 + legacy render ordering this test assumes.
+      const rawDispatch = store.dispatch;
+      store.dispatch = (action) => flushSync(() => rawDispatch(action));
 
       TestUtils.renderIntoDocument(
         <Provider store={store}>
@@ -1758,10 +1766,12 @@ Object.keys(testContexts).forEach((testKey) => {
     });
 
     describe('handling onKeyPress', () => {
+      // keypress semantics: React derives `which` from charCode and reports
+      // keyCode as 0, so assert on charCode/which (97 == 'a').
       const eventData = {
         key: 'a',
-        keyCode: 65,
-        which: 65,
+        charCode: 97,
+        which: 97,
       };
 
       const reducer = modelReducer('test');
@@ -1906,7 +1916,7 @@ Object.keys(testContexts).forEach((testKey) => {
         assert.isObject(onChangeFnSpy.returnValues[0]);
         assert.equal(
           onChangeFnSpy.returnValues[0].constructor.name,
-          'SyntheticEvent');
+          'SyntheticBaseEvent');
         assert.equal(
           onChangeFnSpy.returnValues[0].target.value,
           'testing');
@@ -2032,7 +2042,7 @@ Object.keys(testContexts).forEach((testKey) => {
           assert.isObject(onEventSpy.returnValues[0]);
           assert.equal(
             onEventSpy.returnValues[0].constructor.name,
-            'SyntheticEvent');
+            'SyntheticBaseEvent');
 
           assert.equal(targetValue, `testing ${event}`);
         });
@@ -2230,6 +2240,11 @@ Object.keys(testContexts).forEach((testKey) => {
         <Control.text
           model="test.foo"
         />, store);
+
+      // Connect the rendered tree to the document so node.focus() can set
+      // document.activeElement (spec-compliant jsdom only focuses connected
+      // elements). renderIntoDocument renders detached by default.
+      document.body.appendChild(control);
 
       const input = TestUtils.findRenderedDOMComponentWithTag(control, 'input');
 

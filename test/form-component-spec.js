@@ -2,8 +2,8 @@
 import { assert } from 'chai';
 import React from 'react';
 import PropTypes from 'prop-types';
-import { createPortal, findDOMNode } from 'react-dom';
-import TestUtils from 'react-dom/test-utils';
+import { createPortal } from 'react-dom';
+import TestUtils from './test-utils-shim';
 import { createStore, combineReducers } from 'redux';
 import { Provider } from 'react-redux';
 import createTestStore from 'redux-test-store';
@@ -1478,7 +1478,10 @@ Object.keys(testContexts).forEach((testKey) => {
 
       class App extends React.Component {
         attachNode(node) {
-          this.node = findDOMNode(node);
+          // getRef passes the form's DOM node directly (the library assigns a
+          // .submit() helper onto it). react-redux 9 connected components do
+          // not forward React refs, so use the library's getRef API.
+          this.node = node;
         }
 
         handleClick() {
@@ -1491,7 +1494,7 @@ Object.keys(testContexts).forEach((testKey) => {
               <Form
                 model="test"
                 onSubmit={handleSubmit}
-                ref={this.attachNode.bind(this)}
+                getRef={this.attachNode.bind(this)}
               >
                 <Field
                   model="test.foo"
@@ -2276,18 +2279,25 @@ Object.keys(testContexts).forEach((testKey) => {
         const onOuterSubmit = sinon.spy();
         const onInnerSubmit = sinon.spy();
 
+        const portalTarget = document.createElement('div');
+
         const form = TestUtils.renderIntoDocument(
           <Provider store={store}>
             <Form model="test" onSubmit={onOuterSubmit}>
               {createPortal(
                 <Form model="test" className="inner-form" onSubmit={onInnerSubmit} />,
-                document.createElement('div'),
+                portalTarget,
               )}
             </Form>
           </Provider>
         );
 
-        const formElement = TestUtils.findRenderedDOMComponentWithClass(form, 'inner-form');
+        // Attach the portal target under the root container so a native submit
+        // dispatched inside the portal reaches React's root-level event
+        // delegation (React 18 delegates events at the createRoot container).
+        form.appendChild(portalTarget);
+
+        const formElement = TestUtils.findRenderedDOMComponentWithClass(portalTarget, 'inner-form');
 
         TestUtils.Simulate.submit(formElement);
 

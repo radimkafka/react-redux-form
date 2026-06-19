@@ -2,8 +2,9 @@ import React from 'react';
 import { assert } from 'chai';
 import Immutable from 'immutable';
 import { createStore, combineReducers } from 'redux';
+import { flushSync } from 'react-dom';
 import { Provider } from 'react-redux';
-import TestUtils from 'react-dom/test-utils';
+import TestUtils from './test-utils-shim';
 
 import { actions, formReducer } from '../src';
 import {
@@ -19,6 +20,10 @@ describe('<Field> with Immutable.js', () => {
     test: reducer,
     testForm: formReducer('test', { foo: 'bar' }),
   }));
+  // Raw createStore (not testCreateStore): flush-wrap dispatch so an external
+  // change re-renders the control synchronously, as the legacy harness did.
+  const rawDispatch = store.dispatch;
+  store.dispatch = (action) => flushSync(() => rawDispatch(action));
 
   const field = TestUtils.renderIntoDocument(
     <Provider store={store}>

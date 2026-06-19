@@ -1,8 +1,15 @@
 /* eslint no-return-assign:0 */
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { Control, LocalForm, actions } from '../src';
-import TestUtils from 'react-dom/test-utils';
+import TestUtils from './test-utils-shim';
 import { assert } from 'chai';
+
+// LocalForm owns its store internally (not created via testCreateStore), so its
+// dispatch isn't flush-wrapped. Wrap the dispatch handed to getDispatch in
+// flushSync so React re-renders/onUpdate/onChange fire synchronously, matching
+// the legacy react-redux 5 + ReactDOM.render behavior these tests assume.
+const flushed = (dispatch) => (action) => flushSync(() => dispatch(action));
 
 describe('local forms', () => {
   it('should exist', () => {
@@ -15,7 +22,7 @@ describe('local forms', () => {
 
     const form = TestUtils.renderIntoDocument(
       <LocalForm
-        getDispatch={d => dispatch = d}
+        getDispatch={d => dispatch = flushed(d)}
         onUpdate={(formValue) => innerFormState = formValue}
       >
         <Control.text model=".foo" />
@@ -53,7 +60,7 @@ describe('local forms', () => {
     let dispatch;
 
     const form = TestUtils.renderIntoDocument(
-      <LocalForm getDispatch={d => dispatch = d}>
+      <LocalForm getDispatch={d => dispatch = flushed(d)}>
         <Control.text model=".foo" />
       </LocalForm>
     );
@@ -76,7 +83,7 @@ describe('local forms', () => {
 
     const form = TestUtils.renderIntoDocument(
       <LocalForm
-        getDispatch={d => dispatch = d}
+        getDispatch={d => dispatch = flushed(d)}
         initialState={{ foo: 'bar' }}
       >
         <Control.text model=".foo" />
@@ -103,7 +110,7 @@ describe('local forms', () => {
     TestUtils.renderIntoDocument(
       <LocalForm
         onChange={(modelValue) => innerModelState = modelValue}
-        getDispatch={dispatch => dispatcher = dispatch}
+        getDispatch={d => dispatcher = flushed(d)}
         initialState={{
           foo: '',
           bar: '',

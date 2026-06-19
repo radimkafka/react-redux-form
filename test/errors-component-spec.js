@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { assert } from 'chai';
 import React from 'react';
-import TestUtils from 'react-dom/test-utils';
+import TestUtils from './test-utils-shim';
 import { combineReducers } from 'redux';
 import { Provider } from 'react-redux';
 

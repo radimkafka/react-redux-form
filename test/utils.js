@@ -1,7 +1,8 @@
 /* eslint-disable */
 import { assert } from 'chai';
 import React from 'react';
-import TestUtils from 'react-dom/test-utils';
+import { flushSync } from 'react-dom';
+import TestUtils from './test-utils-shim';
 import { applyMiddleware, combineReducers, createStore } from 'redux';
 import { Provider } from 'react-redux';
 import thunk from 'redux-thunk';
@@ -43,12 +44,22 @@ export const defaultTestContexts = {
   },
 };
 
+// React 18 createRoot renders concurrently, so a store update made outside a
+// React event no longer re-renders synchronously the way react-redux 5 +
+// legacy ReactDOM.render did. Tests dispatch directly and then assert the DOM
+// synchronously, so wrap dispatch in flushSync to restore that behavior.
+function withSyncDispatch(store) {
+  const rawDispatch = store.dispatch;
+  store.dispatch = (action) => flushSync(() => rawDispatch(action));
+  return store;
+}
+
 export function testCreateStore(reducers, thunk = false) {
   if (thunk) {
-    return applyMiddleware(thunk)(createStore)(combineReducers(reducers));
+    return withSyncDispatch(applyMiddleware(thunk)(createStore)(combineReducers(reducers)));
   }
 
-  return createStore(combineReducers(reducers));
+  return withSyncDispatch(createStore(combineReducers(reducers)));
 }
 
 export function testRender(component, store) {
