@@ -134,7 +134,7 @@ function createControlClass(s) {
       this.handleLoad = this.handleLoad.bind(this);
       this.getMappedProps = this.getMappedProps.bind(this);
       this.getRenderProps = this.getRenderProps.bind(this);
-      this.attachNode = this.attachNode.bind(this);
+      this.getNodeRef = this.getNodeRef.bind(this);
 
       if (props.debounce) {
         this.handleUpdate = debounce(this.handleUpdate, props.debounce);
@@ -153,7 +153,6 @@ function createControlClass(s) {
     }
 
     componentDidMount() {
-      this.attachNode();
       this.handleLoad();
     }
 
@@ -590,13 +589,19 @@ function createControlClass(s) {
       };
     }
 
-    attachNode() {
-      const node = s.findDOMNode && s.findDOMNode(this);
-
+    getNodeRef(node) {
+      // Callback ref replacing ReactDOM.findDOMNode (removed in React 19).
+      // Capture the DOM node and its native validation flag, and forward to the
+      // consumer's getRef. Intentionally do NOT clear this.node/willValidate on
+      // detach (node === null): componentWillUnmount reads this.willValidate
+      // after React runs the detach ref, and the legacy findDOMNode approach
+      // never ran on unmount, so the mounted value must persist.
       if (node) {
         this.node = node;
-        this.willValidate = node.willValidate;
+        this.willValidate = !!node.willValidate;
       }
+
+      if (this.props.getRef) this.props.getRef(node);
     }
 
     validate(options) {
@@ -638,7 +643,6 @@ function createControlClass(s) {
         controlProps,
         component,
         control,
-        getRef,
         fieldValue,
       } = this.props;
 
@@ -648,9 +652,11 @@ function createControlClass(s) {
 
       const mappedProps = omit(this.getMappedProps(), disallowedProps);
 
-      if (getRef) {
-        mappedProps.getRef = getRef;
-      }
+      // Always attach the internal callback ref so the DOM node is captured for
+      // native validation / focus / onLoad (replacing findDOMNode). getNodeRef
+      // also forwards to the consumer's getRef. ComponentWrapper maps getRef to
+      // a ref on the rendered element.
+      mappedProps.getRef = this.getNodeRef;
 
       if (controlProps.withFieldValue) {
         mappedProps.fieldValue = fieldValue;
@@ -658,10 +664,26 @@ function createControlClass(s) {
 
       // If there is an existing control, clone it
       if (control) {
+        // The cloned element is rendered directly (not through
+        // ComponentWrapper), so attach the node-capturing ref here (getRef is
+        // not a valid prop on a host element). Compose with any ref the
+        // consumer already placed on the control so it is preserved.
+        const existingRef = (control.props && control.props.ref) || control.ref;
+        const composedRef = (node) => {
+          this.getNodeRef(node);
+          if (typeof existingRef === 'function') {
+            existingRef(node);
+          } else if (existingRef && typeof existingRef === 'object') {
+            existingRef.current = node;
+          }
+        };
+
         return cloneElement(
           control,
           {
             ...mappedProps,
+            getRef: undefined,
+            ref: composedRef,
             defaultValue: undefined,
             defaultChecked: undefined,
           },
