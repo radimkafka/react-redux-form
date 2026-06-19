@@ -17,6 +17,7 @@ import deepCompareChildren from '../utils/deep-compare-children';
 import containsEvent from '../utils/contains-event';
 import mergeValidity from '../utils/merge-validity';
 import invariant from 'invariant';
+import FormContext from '../utils/form-context';
 
 const propTypes = {
   component: PropTypes.any,
@@ -80,13 +81,6 @@ function createFormClass(s = defaultStrategy) {
 
       this.state = {
         lastSubmitEvent: null,
-      };
-    }
-
-    getChildContext() {
-      return {
-        model: this.props.model,
-        localStore: this.props.store,
       };
     }
 
@@ -382,7 +376,7 @@ function createFormClass(s = defaultStrategy) {
         ? children(formValue)
         : children;
 
-      return React.createElement(component,
+      const formElement = React.createElement(component,
         {
           ...allowedProps,
           onSubmit: this.handleSubmit,
@@ -390,6 +384,14 @@ function createFormClass(s = defaultStrategy) {
           ref: this.attachNode,
           noValidate: hideNativeErrors || noValidate,
         }, renderableChildren);
+
+      // Provide model + localStore via modern context. A fresh value object per
+      // render matches the legacy getChildContext behavior; Form already gates
+      // re-renders via shouldComponentUpdate.
+      return React.createElement(
+        FormContext.Provider,
+        { value: { model: this.props.model, localStore: this.props.store } },
+        formElement);
     }
   }
 
@@ -398,15 +400,6 @@ function createFormClass(s = defaultStrategy) {
   Form.defaultProps = {
     validateOn: 'change',
     component: 'form',
-  };
-
-  Form.childContextTypes = {
-    model: PropTypes.any,
-    localStore: PropTypes.shape({
-      subscribe: PropTypes.func,
-      dispatch: PropTypes.func,
-      getState: PropTypes.func,
-    }),
   };
 
   function mapStateToProps(state, { model }) {

@@ -1,5 +1,6 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
+import FormContext from './form-context';
 
 function resolveModel(model, parentModel) {
   if (parentModel) {
@@ -37,14 +38,9 @@ export default function wrapWithModelResolver(WrappedComponent) {
     model: PropTypes.any,
   };
 
-  ResolvedModelWrapper.contextTypes = {
-    model: PropTypes.any,
-    localStore: PropTypes.shape({
-      subscribe: PropTypes.func,
-      dispatch: PropTypes.func,
-      getState: PropTypes.func,
-    }),
-  };
+  // Modern context replaces the legacy contextTypes; `this.context` becomes the
+  // FormContext value object ({ model, localStore }) of the same shape.
+  ResolvedModelWrapper.contextType = FormContext;
 
   return ResolvedModelWrapper;
 }

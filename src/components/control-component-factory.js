@@ -739,8 +739,13 @@ function createControlClass(s) {
   /* eslint-disable react/prop-types */
   /* eslint-disable react/no-multi-comp */
   class DefaultConnectedControl extends React.Component {
-    shouldComponentUpdate(nextProps, nextState, nextContext) {
-      return !shallowEqual(this.context, nextContext) || !shallowEqual(this.props, nextProps, {
+    shouldComponentUpdate(nextProps) {
+      // Legacy context could be blocked by a parent that skipped rendering, so
+      // this previously compared context to force updates. With modern context
+      // the inner ResolvedModelWrapper subscribes to FormContext directly and
+      // re-renders on model/localStore changes regardless of this component, so
+      // only props need to be compared.
+      return !shallowEqual(this.props, nextProps, {
         deepKeys: ['controlProps'],
         omitKeys: ['mapProps'],
       });
@@ -758,9 +763,6 @@ function createControlClass(s) {
       );
     }
   }
-
-  // Copy the context types so that we can properly implement shouldComponentUpdate
-  DefaultConnectedControl.contextTypes = ConnectedControl.contextTypes;
 
   DefaultConnectedControl.custom = ConnectedControl;
 

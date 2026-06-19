@@ -4,6 +4,7 @@ import { connect } from 'react-redux';
 import getModel from '../utils/get-model';
 import omit from '../utils/omit';
 import resolveModel from '../utils/resolve-model';
+import FormContext from '../utils/form-context';
 
 const propTypes = {
   model: PropTypes.string.isRequired,
@@ -18,26 +19,29 @@ const propTypes = {
 };
 
 class Fieldset extends Component {
-  getChildContext() {
-    return { model: this.props.model };
-  }
-
   render() {
     const { component } = this.props;
 
     const allowedProps = omit(this.props, Object.keys(propTypes));
 
-    return React.createElement(
+    const child = React.createElement(
       component,
       allowedProps);
+
+    // Override the model for this subtree while preserving the localStore
+    // inherited from an enclosing Form (Fieldset never provided localStore).
+    const parent = this.context || {};
+
+    return React.createElement(
+      FormContext.Provider,
+      { value: { model: this.props.model, localStore: parent.localStore || null } },
+      child);
   }
 }
 
 Fieldset.displayName = 'Fieldset';
 
-Fieldset.childContextTypes = {
-  model: PropTypes.any,
-};
+Fieldset.contextType = FormContext;
 
 Fieldset.propTypes = propTypes;
 
