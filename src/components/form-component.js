@@ -100,6 +100,14 @@ function createFormClass(s = defaultStrategy) {
     }
 
     componentDidUpdate(prevProps) {
+      // Validate-on-change moved here from UNSAFE_componentWillReceiveProps.
+      // validate() diffs an old (baseline) snapshot against a new (candidate)
+      // one; in the old lifecycle this.props was the baseline, so feed the
+      // baseline explicitly via prevProps now that this.props is the new value.
+      if (containsEvent(this.props.validateOn, 'change')) {
+        this.validate(this.props, false, false, prevProps);
+      }
+
       this.handleIntents();
 
       if (!shallowEqual(prevProps.formValue, this.props.formValue)) {
@@ -108,13 +116,6 @@ function createFormClass(s = defaultStrategy) {
 
       if (!shallowEqual(prevProps.modelValue, this.props.modelValue)) {
         this.handleChange();
-      }
-    }
-
-    /* eslint-disable camelcase */
-    UNSAFE_componentWillReceiveProps(nextProps) {
-      if (containsEvent(nextProps.validateOn, 'change')) {
-        this.validate(nextProps);
       }
     }
 
@@ -139,13 +140,13 @@ function createFormClass(s = defaultStrategy) {
       if (this.props.getRef) this.props.getRef(node);
     }
 
-    validate(nextProps, initial = false, submit = false) {
+    validate(nextProps, initial = false, submit = false, currentProps = this.props) {
       const {
         model,
         dispatch,
         formValue,
         modelValue,
-      } = this.props;
+      } = currentProps;
 
       const {
         validators,
@@ -158,8 +159,8 @@ function createFormClass(s = defaultStrategy) {
         return;
       }
 
-      const validatorsChanged = validators !== this.props.validators
-        || errors !== this.props.errors;
+      const validatorsChanged = validators !== currentProps.validators
+        || errors !== currentProps.errors;
       const fieldKeys = (validators ? Object.keys(validators) : [])
         .concat(errors ? Object.keys(errors) : []);
 
@@ -177,8 +178,8 @@ function createFormClass(s = defaultStrategy) {
 
         if (submit || initial
           || valuesChanged
-          || (validators && (this.props.validators[key] !== validators[key]))
-          || (errors && (this.props.errors[key] !== errors[key]))
+          || (validators && (currentProps.validators[key] !== validators[key]))
+          || (errors && (currentProps.errors[key] !== errors[key]))
           || !!~key.indexOf('[]')) {
           keysToValidate.push(key);
         }

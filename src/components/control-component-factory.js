@@ -118,6 +118,26 @@ function createControlClass(s) {
   const emptyMapProps = {};
 
   class Control extends Component {
+    static getDerivedStateFromProps(props, state) {
+      // Sync viewValue from modelValue when the model changes. Replaces the
+      // old UNSAFE_componentWillReceiveProps and mirrors setViewValue:
+      // toggles don't track a view value, and the parser/formatter are
+      // applied (parse, then format when a formatter is present).
+      if (props.modelValue === state.lastModelValue) {
+        return null;
+      }
+
+      const nextState = { lastModelValue: props.modelValue };
+
+      if (!props.isToggle) {
+        const { parser, formatter, modelValue } = props;
+        const parsedValue = parser ? parser(modelValue) : modelValue;
+        nextState.viewValue = formatter ? formatter(parsedValue) : parsedValue;
+      }
+
+      return nextState;
+    }
+
     constructor(props) {
       super(props);
 
@@ -149,6 +169,7 @@ function createControlClass(s) {
 
       this.state = {
         viewValue: this.format(props.modelValue),
+        lastModelValue: props.modelValue,
       };
     }
 
@@ -379,13 +400,6 @@ function createControlClass(s) {
 
     getValue(event) {
       return this.props.getValue(event, this.props);
-    }
-
-    /* eslint-disable camelcase */
-    UNSAFE_componentWillReceiveProps({ modelValue }) {
-      if (modelValue !== this.props.modelValue) {
-        this.setViewValue(modelValue);
-      }
     }
 
     handleIntents() {
